@@ -1,4 +1,4 @@
-# Usamos la imagen oficial de PHP con Apache
+# Usamos la imagen oficial de PHP 8.4 con Apache
 FROM php:8.4-apache
 
 # Instalamos dependencias del sistema y extensiones de PHP (incluyendo PostgreSQL)
@@ -8,6 +8,10 @@ RUN apt-get update && apt-get install -y \
     zip \
     unzip \
     && docker-php-ext-install pdo pdo_pgsql zip
+
+# Solución al error AH00534: Apagamos módulos conflictivos de Apache
+RUN a2dismod mpm_event mpm_worker || true
+RUN a2enmod mpm_prefork
 
 # Habilitamos el módulo rewrite de Apache (necesario para las rutas de Laravel)
 RUN a2enmod rewrite
