@@ -1,7 +1,7 @@
-# Usamos la imagen oficial de PHP 8.4 con Apache
-FROM php:8.4-apache
+# Usamos la versión CLI pura de PHP 8.4 (Súper ligera, CERO Apache)
+FROM php:8.4-cli
 
-# Instalamos dependencias del sistema y extensiones de PHP (incluyendo PostgreSQL)
+# Instalamos dependencias para la base de datos y utilidades
 RUN apt-get update && apt-get install -y \
     libpq-dev \
     libzip-dev \
@@ -9,32 +9,21 @@ RUN apt-get update && apt-get install -y \
     unzip \
     && docker-php-ext-install pdo pdo_pgsql zip
 
-# Solución al error AH00534: Apagamos módulos conflictivos de Apache
-RUN a2dismod mpm_event mpm_worker || true
-RUN a2enmod mpm_prefork
+# Limpiamos caché para hacer la imagen más liviana
+RUN apt-get clean && rm -rf /var/lib/apt/lists/*
 
-# Habilitamos el módulo rewrite de Apache (necesario para las rutas de Laravel)
-RUN a2enmod rewrite
-
-# Apuntamos el DocumentRoot de Apache a la carpeta /public de Laravel
-ENV APACHE_DOCUMENT_ROOT /var/www/html/public
-RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf
-RUN sed -ri -e 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf
-
-# Instalamos Composer dentro del contenedor
+# Instalamos Composer
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
-# Configuramos el directorio de trabajo
-WORKDIR /var/www/html
+# Definimos nuestra carpeta de trabajo
+WORKDIR /app
 
-# Copiamos todo el código del proyecto al contenedor
+# Copiamos todo tu código al contenedor
 COPY . .
 
-# Instalamos las dependencias de Laravel
+# Instalamos dependencias de Laravel
 RUN composer install --no-interaction --optimize-autoloader
 
-# Asignamos los permisos correctos para que Laravel pueda escribir en estas carpetas
-RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
-
-# Exponemos el puerto 80
-EXPOSE 80
+# Arrancamos el servidor nativo de Laravel
+# Usamos $PORT para que Railway decida qué puerto abrir dinámicamente
+CMD php artisan serve --host=0.0.0.0 --port=${PORT:-8080}
